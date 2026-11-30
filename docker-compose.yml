@@ -1,0 +1,40 @@
+# Settings shared by the services that use the database
+x-app: &app
+  environment: &app-environment
+    APP__DATABASE__DSN: postgresql+psycopg://postgres:postgres@db:5432/payments
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: payments
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d payments"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-environment
+      SEED_SAMPLE_DATA: "true"  # load the sample data when the API starts, see docker/entrypoint.sh
+    build:
+      context: .
+      target: app
+    ports:
+      - "8080:8080"
+
+  tests:
+    <<: *app
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
